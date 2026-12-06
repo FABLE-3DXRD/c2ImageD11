@@ -8,10 +8,10 @@
  * {
  *     "py_sig": "score_and_refine(ubi: buffer, gv: buffer, tol: float) -> int",
  *     "c_overloads": [{
- *         "when": "ubi.format == 'd' and gv.format == 'f' and gv.shape[0] == 3 and gv.slow_axis == 0 and gv.shape[1] != 3 and c2py_amd64_avx512f",
- *         "sig": "void score_and_refine_f32_soa_avx512(double ubi[3][3], const float gv[], double tol, int *n_arg, double *sumdrlv2_arg, intptr_t ng)",
+ *         "when": "ubi.format == 'd' and gv.format == 'f' and c2py_amd64_avx512f",
+ *         "sig": "void score_and_refine_f32_soa_avx512(double ubi[3][3], const float *gvx, const float *gvy, const float *gvz, double tol, int *n_arg, double *sumdrlv2_arg, intptr_t ng)",
  *         "outputs": {"n_arg": "int", "sumdrlv2_arg": "double"},
- *         "map": {"ubi": "ubi.ptr", "gv": "gv.ptr", "tol": "tol", "ng": "gv.shape[1]"},
+ *         "map": {"ubi": "ubi.ptr", "gvx": "gv.plane[0]", "gvy": "gv.plane[1]", "gvz": "gv.plane[2]", "tol": "tol", "ng": "gv.plane_n"},
  *     }],
  * }
  * C2PY_END
@@ -131,13 +131,9 @@ sar_f32_soa_avx512_kernel(
 }
 
 extern "C" void score_and_refine_f32_soa_avx512(
-    double ubi[3][3], const float gv[], double tol,
-    int *n_arg, double *sumdrlv2_arg, intptr_t ng)
+    double ubi[3][3], const float *gvx, const float *gvy, const float *gvz,
+    double tol, int *n_arg, double *sumdrlv2_arg, intptr_t ng)
 {
-    const float *gvx = gv;
-    const float *gvy = gv + ng;
-    const float *gvz = gv + 2 * ng;
-
     double H[3][3] = {{0}}, R[3][3] = {{0}}, UB[3][3] = {{0}};
     int n;
     double sumdrlv2;

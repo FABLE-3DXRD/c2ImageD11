@@ -23,9 +23,8 @@ def gv_consistent(xlylzl_64, omega_64, omegasign, wvln, wedge, chi, t_64):
 
     xlylzl_32 = xlylzl_64.astype(np.float32)
     omega_32 = omega_64.astype(np.float32)
-    t_32 = t_64.astype(np.float32)
     gv_32 = np.empty((n, 3), dtype=np.float32)
-    ci.compute_gv(xlylzl_32, omega_32, omegasign, wvln, wedge, chi, t_32, gv_32)
+    ci.compute_gv(xlylzl_32, omega_32, omegasign, wvln, wedge, chi, t_64, gv_32)
 
     return np.allclose(gv_32, gv_64, rtol=TOL_F32, atol=TOL_F32)
 
@@ -38,9 +37,8 @@ def geom_consistent(xlylzl_64, omega_64, omegasign, wvln, wedge, chi, t_64):
 
     xlylzl_32 = xlylzl_64.astype(np.float32)
     omega_32 = omega_64.astype(np.float32)
-    t_32 = t_64.astype(np.float32)
     out_32 = np.empty((n, 6), dtype=np.float32)
-    ci.compute_geometry(xlylzl_32, omega_32, omegasign, wvln, wedge, chi, t_32, out_32)
+    ci.compute_geometry(xlylzl_32, omega_32, omegasign, wvln, wedge, chi, t_64, out_32)
 
     return np.allclose(out_32, out_64, rtol=TOL_F32, atol=TOL_GEO)
 
@@ -108,9 +106,8 @@ class TestGVPrecision(object):
         # f32 call
         xl_f32 = xlylzl.astype(np.float32)
         om_f32 = omega.astype(np.float32)
-        t_f32 = t.astype(np.float32)
         gv_f32 = np.empty((100, 3), dtype=np.float32)
-        ci.compute_gv(xl_f32, om_f32, 1.0, 0.7, 5.0, 3.0, t_f32, gv_f32)
+        ci.compute_gv(xl_f32, om_f32, 1.0, 0.7, 5.0, 3.0, t, gv_f32)
 
         # Check f32 variant fired
         f32_ptr = getattr(mod, "_c2py_ol_ptr_compute_gv__compute_gv_f32")
@@ -163,7 +160,7 @@ class TestGeometryPrecision(object):
         out_32 = np.empty((n, 6), dtype=np.float32)
         ci.compute_geometry(xlylzl.astype(np.float32),
                             omega.astype(np.float32), 1.0, 0.7, 5.0, 3.0,
-                            t.astype(np.float32), out_32)
+                            t, out_32)
 
         for col, name in enumerate(["tth", "eta", "ds", "gx", "gy", "gz"]):
             diff = np.max(np.abs(out_32[:, col].astype(np.float64) - out_64[:, col]))
