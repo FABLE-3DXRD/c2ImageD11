@@ -8,9 +8,9 @@
  * {
  *     "py_sig": "score(ubi: buffer, gv: buffer, tol: float) -> int",
  *     "c_overloads": [{
- *         "when": "ubi.format == 'd' and gv.format == 'd' and gv.shape[0] == 3 and gv.slow_axis == 0 and gv.shape[1] != 3 and c2py_amd64_avx2",
- *         "sig": "int score_f64_soa_avx2(const double ubi[3][3], const double gv[], double tol, intptr_t ng) -> int",
- *         "map": {"ubi": "ubi.ptr", "gv": "gv.ptr", "tol": "tol", "ng": "gv.shape[1]"},
+ *         "when": "ubi.format == 'd' and gv.format == 'd' and c2py_amd64_avx2",
+ *         "sig": "int score_f64_soa_avx2(const double ubi[3][3], const double *gvx, const double *gvy, const double *gvz, double tol, intptr_t ng) -> int",
+ *         "map": {"ubi": "ubi.ptr", "gvx": "gv.plane[0]", "gvy": "gv.plane[1]", "gvz": "gv.plane[2]", "tol": "tol", "ng": "gv.plane_n"},
  *     }],
  * }
  * C2PY_END
@@ -39,8 +39,8 @@ static int score_f64_soa_avx2_kernel(const double ubi[9],
     return n + score_tail_soa(ubi, gvx + k, gvy + k, gvz + k, tol, ng - k);
 }
 
-extern "C" int score_f64_soa_avx2(const double ubi[3][3], const double gv[], double tol, intptr_t ng)
+extern "C" int score_f64_soa_avx2(const double ubi[3][3], const double *gvx, const double *gvy, const double *gvz, double tol, intptr_t ng)
 {
     return dispatch_score_soa(score_f64_soa_avx2_kernel, (const double *)ubi,
-                                  gv, gv + ng, gv + 2*ng, ng, tol);
+                              gvx, gvy, gvz, ng, tol);
 }

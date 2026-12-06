@@ -86,9 +86,7 @@ nav:
         - tosparse_u32: api/tosparse_u32.md
     - Scattering geometry:
         - compute_geometry: api/compute_geometry.md
-        - compute_geometry_soa: api/compute_geometry_soa.md
         - compute_gv: api/compute_gv.md
-        - compute_gv_soa: api/compute_gv_soa.md
         - compute_xlylzl: api/compute_xlylzl.md
         - compute_xlylzl_xpos_variable: api/compute_xlylzl_xpos_variable.md
         - score: api/score.md

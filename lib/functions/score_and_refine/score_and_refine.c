@@ -6,24 +6,25 @@
  * {
  *     "py_sig": "score_and_refine(ubi: buffer, gv: buffer, tol: float) -> int",
  *     "tags": ["Indexing", "Scattering geometry"],
- *     "layout": "gv accepts (ng,3) AoS or (3,ng) SoA; ubi is a 3x3 matrix",
+ *     "layout": "gv accepts (ng,3) AoS, (3,ng) SoA, (ng,3) F-order, or 3-tuple (gx,gy,gz); ubi is a 3x3 matrix",
  *     "doc": "is very similar to score but it also refines the UB\nmatrix using the assigned peaks and overwrite the argument.\nIt returns the number of peaks and fit prior to refinement.",
  *     "params": {
  *         "ubi": "Orientation matrix UBI (9-element flattened double).",
- *         "gv": "G-vectors array, shape (ng, 3) flattened.",
+ *         "gv": "G-vectors: (ng,3) AoS, (3,ng) SoA, or 3-tuple (gx,gy,gz).",
  *         "tol": "Matching tolerance on |h - round(h)|.",
  *     },
+ *     "planes": {"gv": 3},
  *     "checks": [
  *         "ubi.format == 'd'",
  *         "ubi.n == 9",
- *         "gv.ndim == 2",
  *     ],
  *     "gil_release": true,
+ *     "default_raise": "ValueError: expected ubi (3,3) float64 and gv (ng,3)/(3,ng)/3-tuple float64 or float32",
  *     "c_overloads": [{
- *         "when": "ubi.format == 'd' and gv.format == 'd' and gv.shape[1] == 3 and gv.slow_axis == 0",
- *         "sig": "void score_and_refine(double ubi[3][3], const double gv[], double tol, int *n_arg, double *sumdrlv2_arg, intptr_t ng)",
+ *         "when": "ubi.format == 'd' and gv.format == 'd' and gv.ndim == 2 and gv.fast_dim == 3 and (gv.slow_axis == 0 or gv.slow_dim != 3)",
+ *         "sig": "void score_and_refine(double ubi[3][3], const double *gv, double tol, int *n_arg, double *sumdrlv2_arg, intptr_t ng)",
  *         "outputs": {"n_arg": "int", "sumdrlv2_arg": "double"},
- *         "map": {"ubi": "ubi.ptr", "gv": "gv.ptr", "tol": "tol", "ng": "gv.shape[0]"},
+ *         "map": {"ubi": "ubi.ptr", "gv": "gv.ptr", "tol": "tol", "ng": "gv.slow_dim"},
  *     }],
  * }
 C2PY_END */

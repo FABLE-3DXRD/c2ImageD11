@@ -1,40 +1,35 @@
-# AoS vs SoA data layout
+# Array Layout Conventions
 
-Some c2ImageD11 functions accept their trailing `(n, 3)`-style matrix
-arguments in either of two memory layouts. The C code detects which layout
-was passed and selects the right kernel, so no `.T.copy()` or manual
-transpose is needed.
+`c2ImageD11` accepts both Array-of-Structures (AoS) and Structure-of-Arrays (SoA) layouts zero-copy for scattering geometry and indexing vector routines (`compute_xlylzl`, `compute_xlylzl_xpos_variable`, `compute_geometry`, `compute_gv`, `score`, `score_and_refine`, `score_and_assign`, `refine_assigned`, `splat`, `score_gvec_z`).
 
-## The two layouts
+## Accepted zero-copy vector layouts
 
-- **AoS (array of structures)** — shape `(n, 3)`. Each *row* is one point:
-  the three components of a single point live in adjacent memory.
-- **SoA (structure of arrays)** — shape `(3, n)`. Each *column* is one point:
-  the components are separated, one array of x-values, one of y-values, one
-  of z-values.
+For a vector argument of width `K` (`K = 3`, or `K = 6` for `compute_geometry` outputs) and length `n`:
 
-Either layout describes the same point cloud; only the memory order differs.
+| Layout | Shape / Python type | Description |
+| :--- | :--- | :--- |
+| C-order AoS | `(n, K)` `order='C'` | Interleaved per-point records `[x0, y0, z0, x1, y1, z1, ...]` |
+| F-order AoS | `(K, n)` `order='F'` (e.g. `aos.T`) | Interleaved per-point columns |
+| C-order SoA | `(K, n)` `order='C'` | Contiguous coordinate planes (`gx`, `gy`, `gz`) |
+| F-order SoA | `(n, K)` `order='F'` (e.g. `np.transpose((gx, gy, gz))`) | Column-major view over `K` contiguous 1D planes |
+| Tuple of 1D arrays | `(c0, c1, ..., c_{K-1})` | `K`-tuple of contiguous 1D coordinate arrays (no stacking needed) |
+| Outer-strided 2D slice | `(K, n)` slice (`buf[:, a:b]`) | Non-contiguous outer axis with contiguous length-`n` inner rows |
 
-## Functions that accept either layout
+All six layouts operate directly on the caller's buffers without allocating temporary copies.
 
-A function that accepts a transposed (SoA) layout for a given argument is
-annotated with a `layout` note on its reference page. The argument(s) that
-may be transposed are named there, e.g.:
+## `(3, 3)` ambiguity rule
 
-- `score` / `score_and_refine` — `gv` accepts `(ng, 3)` AoS or `(3, ng)` SoA.
-- `compute_geometry` / `compute_gv` — `xlylzl` and the vector output accept
-  `(n, 3)` AoS or `(3, n)` SoA.
+When `K = 3` and `n = 3`, a `3 x 3` array has the same shape in AoS and SoA:
 
-## Split SoA variants
+- **C-order `(3, 3)`** (`strides = (24, 8)` or `(12, 4)`) dispatches to **AoS** (each row is one `(x, y, z)` vector).
+- **F-order `(3, 3)`** (`np.transpose((gx, gy, gz))`, `strides = (8, 24)` or `(4, 12)`) or a **3-tuple `(gx, gy, gz)`** dispatches to **SoA** (each column/element is a coordinate plane).
 
-A few functions (`compute_geometry_soa`, `compute_gv_soa`) take the
-components as *separate* arrays instead of one matrix: separate `xl`, `yl`,
-`zl` inputs (and, for the outputs, `tth`, `eta`, `ds`, `gx`, `gy`, `gz`).
-These are provided for callers that already keep the components split; they
-are equivalent to passing an SoA matrix.
+## Mixed layouts and precisions
 
-## Why this matters
+- `compute_geometry` and `compute_gv` allow `xlylzl` and the output buffer (`out` / `gv`) to use independent AoS or SoA layouts (all four AoS/SoA combinations).
+- Most geometry and indexing vector routines support both `float64` and `float32` buffers (and `compute_xlylzl` / `compute_xlylzl_xpos_variable` allow `float64` inputs to write `float32` outputs directly). Scalar/matrix parameters such as `ubi`, `ub`, `u`, `p`, `r`, `dist`, and `t` remain `float64`.
 
-These are the hot loops used by ImageD11's indexing and refinement. The
-dispatch avoids allocating a transposed copy in Python, keeping the C
-kernels operating directly on the caller's buffer.
+## Fixed array shapes
+
+- `3 x 3` matrices (`ubi`, `ub`) and `u` `(9,)` must be C-contiguous `float64`.
+- Image buffers (`data`, `labels`, `rgba`, `msk`, etc.) use standard row-major `(slow, fast)` indexing.

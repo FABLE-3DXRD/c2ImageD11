@@ -164,16 +164,14 @@ def block_to_func_entry(block):
         "py_sig": block["py_sig"],
         "doc": block.get("doc", ""),
     }
-    if "params" in block:
-        entry["params"] = block["params"]
-    if "checks" in block:
-        entry["checks"] = block["checks"]
-    if block.get("gil_release"):
-        entry["gil_release"] = True
-    if "c_overloads" in block:
-        entry["c_overloads"] = block["c_overloads"]
-    if "headers" in block:
-        entry["headers"] = block["headers"]
+    for key in ("params", "checks", "planes", "default_raise",
+                "acquire", "c_overloads", "headers"):
+        if key in block:
+            entry[key] = block[key]
+    for bool_key in ("gil_release", "check_aliasing",
+                     "check_format", "check_alignment"):
+        if bool_key in block:
+            entry[bool_key] = bool(block[bool_key])
     return entry
 
 
@@ -217,8 +215,15 @@ def assemble_c2py(src_dir, output_dir):
 
     # Combine and sort by ISA priority so that higher-ISA files
     # (avx512) are processed last and their overloads prepended first.
+    # Within the same ISA tier, process _soa files before AoS files so
+    # AoS overloads prepend after SoA and match first (needed for (3, 3)).
+    def _sort_key(filepath):
+        name = os.path.basename(filepath)
+        is_soa = 0 if "_soa" in name else 1
+        return (_isa_priority(filepath), is_soa, filepath)
+
     all_sources = c_sources + cpp_sources
-    all_sources.sort(key=_isa_priority)
+    all_sources.sort(key=_sort_key)
 
     # py_sig -> entry (merge overloads across .c, .cpp, .h files)
     func_entries = {}
@@ -245,6 +250,14 @@ def assemble_c2py(src_dir, output_dir):
                     if c_overloads:
                         existing_overloads = existing.get("c_overloads", [])
                         existing["c_overloads"] = c_overloads + existing_overloads
+                    for merge_key in ("planes", "default_raise"):
+                        if merge_key in entry:
+                            if merge_key in existing:
+                                assert existing[merge_key] == entry[merge_key], (
+                                    "Mismatched %s for %s" % (merge_key, py_sig)
+                                )
+                            else:
+                                existing[merge_key] = entry[merge_key]
                 else:
                     func_entries[py_sig] = entry
 

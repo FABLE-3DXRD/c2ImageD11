@@ -4,9 +4,9 @@
  * {
  *     "py_sig": "score(ubi: buffer, gv: buffer, tol: float) -> int",
  *     "c_overloads": [{
- *         "when": "ubi.format == 'd' and gv.format == 'f' and gv.shape[1] == 3 and gv.slow_axis == 0 and c2py_amd64_avx2",
- *         "sig": "int score_f32_avx2(const double ubi[3][3], const float gv[], double tol, intptr_t ng) -> int",
- *         "map": {"ubi": "ubi.ptr", "gv": "gv.ptr", "tol": "tol", "ng": "gv.shape[0]"},
+ *         "when": "ubi.format == 'd' and gv.format == 'f' and gv.ndim == 2 and gv.fast_dim == 3 and (gv.slow_axis == 0 or gv.slow_dim != 3) and c2py_amd64_avx2",
+ *         "sig": "int score_f32_avx2(const double ubi[3][3], const float *gv, double tol, intptr_t ng) -> int",
+ *         "map": {"ubi": "ubi.ptr", "gv": "gv.ptr", "tol": "tol", "ng": "gv.slow_dim"},
  *     }],
  * }
  * C2PY_END
@@ -58,7 +58,7 @@ score_f32_avx2_kernel(const double ubi[9], const float *gv, double tol, intptr_t
     return n + score_tail_aos(ubi, gv + k*3, tol, ng - k);
 }
 
-extern "C" int score_f32_avx2(const double ubi[3][3], const float gv[], double tol, intptr_t ng)
+extern "C" int score_f32_avx2(const double ubi[3][3], const float *gv, double tol, intptr_t ng)
 {
     return dispatch_score_aos(score_f32_avx2_kernel, (const double *)ubi, gv, ng, tol);
 }

@@ -69,21 +69,21 @@ static int score_scalar_f32_soa(const double ubi[9],
 }
 
 /* ── AoS dispatch stubs ── */
-int score_f64_avx2(const double ubi[3][3], const double gv[], double tol, intptr_t ng)
+int score_f64_avx2(const double ubi[3][3], const double *gv, double tol, intptr_t ng)
 { return score_scalar_f64((const double*)ubi, gv, tol, ng); }
-int score_f32_avx2(const double ubi[3][3], const float gv[], double tol, intptr_t ng)
+int score_f32_avx2(const double ubi[3][3], const float *gv, double tol, intptr_t ng)
 { return score_scalar_f32((const double*)ubi, gv, tol, ng); }
-int score_f64_avx512(const double ubi[3][3], const double gv[], double tol, intptr_t ng)
+int score_f64_avx512(const double ubi[3][3], const double *gv, double tol, intptr_t ng)
 { return score_scalar_f64((const double*)ubi, gv, tol, ng); }
-int score_f32_avx512(const double ubi[3][3], const float gv[], double tol, intptr_t ng)
+int score_f32_avx512(const double ubi[3][3], const float *gv, double tol, intptr_t ng)
 { return score_scalar_f32((const double*)ubi, gv, tol, ng); }
 
 /* ── SoA dispatch stubs ── */
-int score_f64_soa_avx2(const double ubi[3][3], const double gv[], double tol, intptr_t ng)
-{ const double *x=gv,*y=gv+ng,*z=gv+2*ng; return score_scalar_f64_soa((const double*)ubi,x,y,z,tol,ng); }
-int score_f32_soa_avx2(const double ubi[3][3], const float gv[], double tol, intptr_t ng)
-{ const float *x=gv,*y=gv+ng,*z=gv+2*ng; return score_scalar_f32_soa((const double*)ubi,x,y,z,tol,ng); }
-int score_f64_soa_avx512(const double ubi[3][3], const double gv[], double tol, intptr_t ng)
-{ const double *x=gv,*y=gv+ng,*z=gv+2*ng; return score_scalar_f64_soa((const double*)ubi,x,y,z,tol,ng); }
-int score_f32_soa_avx512(const double ubi[3][3], const float gv[], double tol, intptr_t ng)
-{ const float *x=gv,*y=gv+ng,*z=gv+2*ng; return score_scalar_f32_soa((const double*)ubi,x,y,z,tol,ng); }
+int score_f64_soa_avx2(const double ubi[3][3], const double *gvx, const double *gvy, const double *gvz, double tol, intptr_t ng)
+{ return score_scalar_f64_soa((const double*)ubi, gvx, gvy, gvz, tol, ng); }
+int score_f32_soa_avx2(const double ubi[3][3], const float *gvx, const float *gvy, const float *gvz, double tol, intptr_t ng)
+{ return score_scalar_f32_soa((const double*)ubi, gvx, gvy, gvz, tol, ng); }
+int score_f64_soa_avx512(const double ubi[3][3], const double *gvx, const double *gvy, const double *gvz, double tol, intptr_t ng)
+{ return score_scalar_f64_soa((const double*)ubi, gvx, gvy, gvz, tol, ng); }
+int score_f32_soa_avx512(const double ubi[3][3], const float *gvx, const float *gvy, const float *gvz, double tol, intptr_t ng)
+{ return score_scalar_f32_soa((const double*)ubi, gvx, gvy, gvz, tol, ng); }

@@ -4,10 +4,10 @@
  * {
  *     "py_sig": "score_and_refine(ubi: buffer, gv: buffer, tol: float) -> int",
  *     "c_overloads": [{
- *         "when": "ubi.format == 'd' and gv.format == 'f' and gv.shape[1] == 3 and gv.slow_axis == 0 and c2py_amd64_avx2",
- *         "sig": "void score_and_refine_f32_avx2(double ubi[3][3], const float gv[], double tol, int *n_arg, double *sumdrlv2_arg, intptr_t ng)",
+ *         "when": "ubi.format == 'd' and gv.format == 'f' and gv.ndim == 2 and gv.fast_dim == 3 and (gv.slow_axis == 0 or gv.slow_dim != 3) and c2py_amd64_avx2",
+ *         "sig": "void score_and_refine_f32_avx2(double ubi[3][3], const float *gv, double tol, int *n_arg, double *sumdrlv2_arg, intptr_t ng)",
  *         "outputs": {"n_arg": "int", "sumdrlv2_arg": "double"},
- *         "map": {"ubi": "ubi.ptr", "gv": "gv.ptr", "tol": "tol", "ng": "gv.shape[0]"},
+ *         "map": {"ubi": "ubi.ptr", "gv": "gv.ptr", "tol": "tol", "ng": "gv.slow_dim"},
  *     }],
  * }
  * C2PY_END
@@ -125,7 +125,7 @@ sar_f32_aos_avx2_kernel(const double ubi[9], const float *__restrict gv,
 }
 
 extern "C" void score_and_refine_f32_avx2(
-    double ubi[3][3], const float gv[], double tol,
+    double ubi[3][3], const float *gv, double tol,
     int *n_arg, double *sumdrlv2_arg, intptr_t ng)
 {
     double H[3][3] = {{0}}, R[3][3] = {{0}}, UB[3][3] = {{0}};

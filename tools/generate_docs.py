@@ -175,6 +175,15 @@ def _overloads_table(c2py_data, func_name):
             overloads = f.get("c_overloads", [])
             if not overloads:
                 return None
+            planes = f.get("planes", {})
+            # Preserve parameter order from py_sig when labeling multiple plane args
+            sig_args = []
+            if "(" in py_sig and ")" in py_sig:
+                inside = py_sig[py_sig.index("(") + 1:py_sig.index(")")]
+                for tok in inside.split(","):
+                    name = tok.split(":")[0].strip()
+                    if name:
+                        sig_args.append(name)
             lines = []
             lines.append("## Overloads")
             lines.append("")
@@ -186,8 +195,8 @@ def _overloads_table(c2py_data, func_name):
                 # Extract just the function name from the sig
                 fn_match = re.match(r'^\w+\s+(\w+)\(', sig)
                 c_fn = fn_match.group(1) if fn_match else sig[:40]
-                # Simplify ISA conditions for readability
-                cond = _simplify_condition(when)
+                # Simplify ISA/layout conditions for readability
+                cond = _simplify_condition(when, ol, planes, sig_args)
                 lines.append("| `{}` | {} |".format(c_fn, cond))
             return "\n".join(lines)
     return None
@@ -211,27 +220,85 @@ def _load_c2py_data():
         return {}
 
 
-def _simplify_condition(when_expr):
-    """Convert a when: expression to a readable label."""
-    if not when_expr:
+def _simplify_condition(when_expr, ol=None, planes=None, sig_args=None):
+    """Convert a when: expression (and plane map) to a readable label."""
+    if not when_expr and not planes:
         return "always"
+
+    fmt_names = {
+        "d": "f64", "f": "f32", "H": "u16", "I": "u32",
+        "i": "i32", "l": "i64", "b": "i8", "B": "u8", "?": "bool",
+    }
+    fixed_params = set(["ubi", "ub", "t", "p", "r", "dist", "u"])
     parts = []
-    if "gv.format == 'd'" in when_expr or "gv.format == 'd'" in when_expr:
-        parts.append("f64")
-    if "gv.format == 'f'" in when_expr:
-        parts.append("f32")
-    if "gv.shape[1] == 3" in when_expr and "gv.shape[0]" not in when_expr:
-        parts.append("AoS")
-    if "gv.shape[0] == 3" in when_expr:
-        parts.append("SoA")
-    if "c2py_amd64_avx512f" in when_expr:
+
+    if planes and ol is not None:
+        fmt_matches = re.findall(r"(\w+)\.format\s*==\s*'([^']+)'", when_expr or "")
+        # Deduplicate while keeping order
+        arg_fmts = []
+        seen_args = set()
+        for arg, fmt in fmt_matches:
+            if arg not in seen_args:
+                seen_args.add(arg)
+                arg_fmts.append((arg, fmt_names.get(fmt, fmt)))
+        non_fixed = [(a, dt) for a, dt in arg_fmts if a not in fixed_params]
+        chosen = non_fixed if non_fixed else arg_fmts
+        if chosen:
+            unique_dts = []
+            for _, dt in chosen:
+                if dt not in unique_dts:
+                    unique_dts.append(dt)
+            if len(unique_dts) == 1:
+                parts.append(unique_dts[0])
+            else:
+                groups = []
+                by_dt = {}
+                for a, dt in chosen:
+                    if dt not in by_dt:
+                        by_dt[dt] = []
+                        groups.append(dt)
+                    by_dt[dt].append(a)
+                parts.append(", ".join("{}={}".format("/".join(by_dt[dt]), dt) for dt in groups))
+
+        # Determine AoS vs SoA/tuple per plane parameter from map
+        ol_map = ol.get("map", {})
+        plane_keys = [a for a in (sig_args or []) if a in planes]
+        for k in sorted(planes.keys()):
+            if k not in plane_keys:
+                plane_keys.append(k)
+        layouts = []
+        for p in plane_keys:
+            prefix = p + ".plane["
+            is_soa = any(isinstance(v, str) and v.startswith(prefix) for v in ol_map.values())
+            layouts.append((p, "SoA/tuple" if is_soa else "AoS"))
+        if layouts:
+            unique_lay = set(lay for _, lay in layouts)
+            if len(unique_lay) == 1:
+                only_lay = layouts[0][1]
+                if len(layouts) > 2:
+                    parts.append("all {}".format(only_lay))
+                else:
+                    parts.append(only_lay)
+            else:
+                parts.append(", ".join("{}={}".format(p, lay) for p, lay in layouts))
+    else:
+        if "gv.format == 'd'" in when_expr:
+            parts.append("f64")
+        if "gv.format == 'f'" in when_expr:
+            parts.append("f32")
+        if "gv.shape[1] == 3" in when_expr and "gv.shape[0]" not in when_expr:
+            parts.append("AoS")
+        if "gv.shape[0] == 3" in when_expr:
+            parts.append("SoA")
+        if "gb.format == 'd'" in when_expr:
+            parts.append("f64")
+
+    if "c2py_amd64_avx512f" in (when_expr or ""):
         parts.append("AVX-512")
-    elif "c2py_amd64_avx2" in when_expr:
+    elif "c2py_amd64_avx2" in (when_expr or ""):
         parts.append("AVX2")
-    elif "c2py_amd64_sse4_1" in when_expr:
+    elif "c2py_amd64_sse4_1" in (when_expr or ""):
         parts.append("SSE4.1")
-    if "gb.format == 'd'" in when_expr:
-        parts.append("f64")
     return " ".join(parts) if parts else "always"
     """Run an examples.py file and capture stdout. Returns (code, output) or None."""
     if not os.path.exists(examples_path):

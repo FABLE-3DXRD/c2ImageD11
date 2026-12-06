@@ -10,7 +10,7 @@ Provides:
 
 from __future__ import absolute_import, division, print_function, unicode_literals
 
-__version__ = "0.4.5"
+__version__ = "0.5.0"
 
 import os
 import platform
