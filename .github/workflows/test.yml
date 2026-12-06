@@ -14,7 +14,7 @@ jobs:
           export PATH="/opt/python/cp312-cp312/bin:$PATH"
           # Pinned: CI regenerates lib/interface, so it must use the same
           # c2py23 release as the checked-in files.  Bump both together.
-          pip install c2py23==0.6.1
+          pip install c2py23==0.7.0
           pip install meson ninja setuptools auditwheel
           echo "PATH=/opt/python/cp312-cp312/bin:$PATH" >> "$GITHUB_ENV"
 
