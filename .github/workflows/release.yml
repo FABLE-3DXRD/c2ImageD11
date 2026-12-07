@@ -5,11 +5,10 @@ on:
     types: [published]
 
 permissions:
-  contents: write
-  actions: read
+  contents: read
 
 jobs:
-  attach-wheels:
+  verify-tag:
     # Releases (GitHub assets and PyPI) only come from the central repo;
     # a release made in a fork does nothing.
     if: github.repository == 'FABLE-3DXRD/c2ImageD11'
@@ -17,70 +16,71 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify release tag matches source version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 tools/check_release_version.py --tag "$RELEASE_TAG" --check-source
+
+  ci:
+    needs: [verify-tag]
+    if: github.repository == 'FABLE-3DXRD/c2ImageD11'
+    uses: ./.github/workflows/test.yml
+
+  ci-aarch64:
+    needs: [verify-tag]
+    if: github.repository == 'FABLE-3DXRD/c2ImageD11'
+    uses: ./.github/workflows/test-aarch64.yml
+
+  ci-py27:
+    needs: [verify-tag]
+    if: github.repository == 'FABLE-3DXRD/c2ImageD11'
+    uses: ./.github/workflows/test-py27.yml
+
+  attach-wheels:
+    needs: [verify-tag, ci, ci-aarch64, ci-py27]
+    if: github.repository == 'FABLE-3DXRD/c2ImageD11'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Download dist-linux (x86_64)
-        uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
+        uses: actions/download-artifact@v4
         with:
-          workflow: test.yml
-          workflow_conclusion: success
-          branch: master
           name: dist-linux
           path: dist/
-          workflow_search: true
-          if_no_artifact_found: warn
-          github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download dist-linux-aarch64
-        uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
+        uses: actions/download-artifact@v4
         with:
-          workflow: test-aarch64.yml
-          workflow_conclusion: success
-          branch: master
           name: dist-linux-aarch64
           path: dist/
-          workflow_search: true
-          if_no_artifact_found: warn
-          github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download dist-windows
-        uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
+        uses: actions/download-artifact@v4
         with:
-          workflow: test.yml
-          workflow_conclusion: success
-          branch: master
           name: dist-windows
           path: dist/
-          workflow_search: true
-          if_no_artifact_found: warn
-          github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download dist-macos-arm64
-        uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
+        uses: actions/download-artifact@v4
         with:
-          workflow: test.yml
-          workflow_conclusion: success
-          branch: master
           name: dist-macos-arm64
           path: dist/
-          workflow_search: true
-          if_no_artifact_found: warn
-          github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download dist-macos-x86_64
-        uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
+        uses: actions/download-artifact@v4
         with:
-          workflow: test.yml
-          workflow_conclusion: success
-          branch: master
           name: dist-macos-x86_64
           path: dist/
-          workflow_search: true
-          if_no_artifact_found: warn
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify built distributions match release tag and PyPI name
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 tools/check_release_version.py --tag "$RELEASE_TAG" --check-dist dist/
 
       - name: Re-upload as artifact (bridge to pypi-publish)
         uses: actions/upload-artifact@v4
@@ -92,10 +92,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.whl
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
 
   pypi-publish:
-    needs: attach-wheels
+    needs: [attach-wheels]
     if: github.repository == 'FABLE-3DXRD/c2ImageD11'
     runs-on: ubuntu-latest
     environment:
