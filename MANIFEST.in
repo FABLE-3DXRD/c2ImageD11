@@ -5,9 +5,10 @@ include LICENSE
 include AGENTS.md
 
 # Lib: meson build + generated interface
-graft lib/src
+graft lib/functions
 graft lib/interface
 include lib/meson.build
+include lib/meson_options.txt
 global-exclude __pycache__
 global-exclude *.pyc
 global-exclude *.so *.pyd
@@ -20,6 +21,7 @@ include tests/*.py
 include tests/conftest.py
 
 # Tools
+include tools/check_release_version.py
 include tools/harvester.py
 include tools/strip_c2py.py
 
