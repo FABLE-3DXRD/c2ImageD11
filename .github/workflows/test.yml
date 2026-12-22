@@ -60,6 +60,16 @@ jobs:
         run: |
           python setup.py sdist
 
+      - name: Check that the sdist builds and works
+        run: |
+          python -m venv /tmp/sdist-venv
+          /tmp/sdist-venv/bin/pip install dist/*.tar.gz numpy pytest
+          mkdir /tmp/sdist-src
+          tar xzf dist/*.tar.gz -C /tmp/sdist-src --strip-components=1
+          # not from the repo root: c2ImageD11/ there has its own .so
+          cd /tmp
+          sdist-venv/bin/python -m pytest sdist-src/tests -v
+
       - uses: actions/upload-artifact@v4
         with:
           name: dist-linux
